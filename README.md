@@ -8,7 +8,7 @@
 
 ## English
 
-Kambo is an MCP (Model Context Protocol) server written in Python that orchestrates offensive security tools inside a Kali Linux Docker container. It enables AI assistants like Claude Code to conduct authorized penetration tests, bug bounty hunts, and API security assessments through a structured, methodology-driven interface.
+Kambo is an MCP (Model Context Protocol) server now being recreated in memory-safe Rust that orchestrates offensive security tools inside a Kali Linux Docker container. It enables AI assistants like Claude Code to conduct authorized penetration tests, bug bounty hunts, and API security assessments through a structured, methodology-driven interface.
 
 ### How It Works
 
@@ -25,7 +25,7 @@ Claude Code ←→ MCP (stdio) ←→ Kambo Server ←→ Docker API ←→ Kali
 
 ### Requirements
 
-- Python 3.11+
+- Rust 1.75+ and Cargo
 - Docker Desktop (Windows/macOS) or Docker Engine (Linux)
 
 ### Installation
@@ -38,7 +38,7 @@ git clone <repo-url> && cd kambo
 docker compose build
 
 # 3. Install the server (editable mode)
-pip install -e .
+cargo build --release
 
 # 4. (Optional) Start the container in advance
 docker compose up -d
@@ -52,7 +52,7 @@ Add to your Claude Code MCP settings (`~/.claude/settings.json` or `.mcp.json`):
 {
   "mcpServers": {
     "kambo": {
-      "command": "kambo",
+      "command": "./target/release/kambo",
       "args": []
     }
   }
@@ -65,8 +65,8 @@ Or with explicit environment variables:
 {
   "mcpServers": {
     "kambo": {
-      "command": "python",
-      "args": ["-m", "kambo.server"],
+      "command": "./target/release/kambo",
+      "args": [],
       "env": {
         "KAMBO_CONTAINER_NAME": "kambo-kali",
         "KAMBO_OUTPUT_DIR": "./output",
@@ -76,6 +76,24 @@ Or with explicit environment variables:
     }
   }
 }
+```
+
+
+### Rust Safety Posture
+
+The Rust implementation keeps the original Docker-isolated security workflow while adding compile-time safety guardrails:
+
+- `#![forbid(unsafe_code)]` blocks unsafe Rust in the crate.
+- Strongly typed scope, finding, context, severity, and command-result models use Serde for structured JSON boundaries.
+- Every implemented tool validates exact domains, wildcard subdomains, URLs, CIDR ranges, and exclusions before invoking Docker.
+- Docker execution uses bounded Tokio timeouts and refuses empty commands.
+- Findings persist through SQLite using typed serialization instead of ad-hoc text files.
+
+The current Rust binary accepts newline-delimited JSON requests on stdio, for example:
+
+```json
+{"tool":"set_scope","targets":["example.com","*.example.com"],"exclusions":["admin.example.com"]}
+{"tool":"scan_ports_fast","target":"example.com"}
 ```
 
 ### Direct Usage (stdio)
@@ -333,7 +351,7 @@ Claude Code ←→ MCP (stdio) ←→ Kambo Server ←→ Docker API ←→ Cont
 
 ### Requisitos
 
-- Python 3.11+
+- Rust 1.75+ and Cargo
 - Docker Desktop (Windows/macOS) ou Docker Engine (Linux)
 
 ### Instalacao
@@ -346,7 +364,7 @@ git clone <repo-url> && cd kambo
 docker compose build
 
 # 3. Instale o servidor (modo editavel)
-pip install -e .
+cargo build --release
 
 # 4. (Opcional) Inicie o container antecipadamente
 docker compose up -d
@@ -360,7 +378,7 @@ Adicione a configuracao MCP do Claude Code (`~/.claude/settings.json` ou `.mcp.j
 {
   "mcpServers": {
     "kambo": {
-      "command": "kambo",
+      "command": "./target/release/kambo",
       "args": []
     }
   }
@@ -373,8 +391,8 @@ Ou com variaveis de ambiente explicitas:
 {
   "mcpServers": {
     "kambo": {
-      "command": "python",
-      "args": ["-m", "kambo.server"],
+      "command": "./target/release/kambo",
+      "args": [],
       "env": {
         "KAMBO_CONTAINER_NAME": "kambo-kali",
         "KAMBO_OUTPUT_DIR": "./output",
